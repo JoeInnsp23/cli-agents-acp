@@ -1,0 +1,14 @@
+{
+  "name": "cli-agents-acp",
+  "description": "The acp plugin for Claude Code: talk to other coding agents from a pane beside the chat.",
+  "owner": {
+    "name": "Joe Stephenson"
+  },
+  "plugins": [
+    {
+      "name": "acp",
+      "source": "./",
+      "description": "Talk to other coding agents (Antigravity, Kimi, OpenCode, Claude Code, Codex) from a pane beside the chat, over the Agent Client Protocol: a tab per session, roundtables, a files tab."
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "name": "acp",
+  "version": "0.1.0",
+  "description": "Talk to other coding agents (Antigravity, Kimi, OpenCode, Claude Code, Codex) from a pane beside the chat, over the Agent Client Protocol: a tab per session, roundtables, a files tab.",
+  "author": {
+    "name": "Joe Stephenson"
+  },
+  "types": "./types/index.d.ts",
+  "license": "MIT",
+  "homepage": "https://github.com/JoeInnsp23/cli-agents-acp",
+  "repository": "https://github.com/JoeInnsp23/cli-agents-acp",
+  "keywords": ["acp", "agents", "codex", "opencode", "kimi", "antigravity", "roundtable"]
+}

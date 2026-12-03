@@ -1,0 +1,4 @@
+{
+  "description": "/acp <agent> [prompt] opens the agent's pane and starts the bridge; nothing runs in a session that never types it.",
+  "modules": ["./register.tsx"]
+}
