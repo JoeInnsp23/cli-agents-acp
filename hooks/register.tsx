@@ -4,7 +4,7 @@ import { agentsOf, messageOf } from './bridge'
 import { pane } from './pane'
 import { allOf, alter, here, PANE, raise } from './state'
 import { end, send } from './sessions'
-import { open, past, revive, seat } from './opening'
+import { limited, open, past, revive, seat } from './opening'
 import { perform } from './acts'
 import { offer, tools } from './tools'
 import { listed, reloaded, turned } from './view'
@@ -94,7 +94,8 @@ async function opened($: EngineInterface, agent: string, prompt: string): Promis
   return { text: `${name} is in the ACP pane.` }
 }
 
-export const register: Register = on => {
+export const register: Register = (on, options) => {
+  limited(options)
   on('session.start', async ($, e, next) => {
     here(e.cwd)
     await $.command.register({

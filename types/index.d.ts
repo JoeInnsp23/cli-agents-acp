@@ -15,6 +15,9 @@ export type Command = { name: string; description: string; hint?: string }
 /** A roundtable on its tab: its seats, each a tab the strip does not show, those mid-answer, how
  * far each has been shown what was said, the messages since the last question, and whether it was
  * called off. Then its close: the reopenings, the conclusions put, a vote being taken, the ruling. */
+/** How far a roundtable may go before it waits on the person: messages a seat in one discussion,
+ * reopenings by its chair, conclusions put to a vote, and reopenings of a settled vote. */
+export type Limits = { cap: number; reopenings: number; conclusions: number; revisits: number }
 export type Table = {
   seats: string[]
   busy: string[]
@@ -24,6 +27,9 @@ export type Table = {
   isOff: boolean
   reopened: number
   tries: number
+  /** How often an answer to a report reopened it once settled; and its limits, where not the usual. */
+  revisited?: number
+  limits?: Limits
   votes?: Record<string, boolean | null>
   end?: { how: 'settled' | 'split' | 'voted down'; yes: number; no: number }
   /** How a table Claude is reporting to was ruled, to stand again if no seat answers the report. */

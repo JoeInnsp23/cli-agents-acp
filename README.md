@@ -102,6 +102,28 @@ wheel scrolls, and `Ctrl+N` and `Ctrl+P` turn the tabs.
 Claude's tools are `send`, `start`, `table`, `read`, `run` and `verdict`. They are offered in a
 session where `/acp` was typed, or in every session once `/acp on` is set.
 
+## Settings
+
+A roundtable's limits are the plugin's settings. Type `/config` in Claude Code and search for
+`Roundtable`; they are also asked for when the plugin is installed.
+
+| Setting | Default | What it limits |
+| --- | --- | --- |
+| Messages per seat | 4 | How many messages each seat may add to one discussion before the table stops and waits for a word |
+| Reopenings by Claude | 2 | How often Claude may reopen a quiet table on a point before it must put a conclusion to the vote |
+| Votes on a conclusion | 2 | How many conclusions may be voted down before the table is a split for you to decide |
+| Reopenings after a settled vote | 1 | How often a seat's answer to Claude's report on a dissent may reopen a settled table before the dissent comes to you |
+
+A table keeps the limits it was seated with, so changing one does not move the rules under a
+discussion already running.
+
+**How a vote is counted.** Claude, as chair, puts a conclusion to the seats with its `verdict`
+tool. A seat's vote is the first line of its reply that begins with AGREE or DISAGREE; a reply
+with neither is no vote. A conclusion settles only when more than half of the seats agree, so a
+seat that gives no vote counts against it. The counting is code; the opinions are the agents'.
+Any disagreement, on a vote that passed too, has Claude check the objection itself and report to
+the table before it acts.
+
 ## What to know before you rely on it
 
 - **An agent's writes and commands are its own.** They pass none of Claude Code's hooks or

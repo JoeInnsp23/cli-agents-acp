@@ -1,4 +1,4 @@
-import type { Entry, Table, View } from '../types'
+import type { Entry, Limits, Table, View } from '../types'
 
 import { fitted, labelOf } from './view'
 import { ruled } from './table'
@@ -26,6 +26,8 @@ export type Meta = {
   end?: Table['end']
   tries?: number
   reopened?: number
+  revisited?: number
+  limits?: Limits
   after?: View['after']
   title?: string
   startedAt: number
@@ -117,6 +119,8 @@ export function metaOf(
     ...(vote?.end ? { end: vote.end } : {}),
     ...(vote?.tries ? { tries: vote.tries } : {}),
     ...(view.table?.reopened ? { reopened: view.table.reopened } : {}),
+    ...(vote?.revisited ? { revisited: vote.revisited } : {}),
+    ...(view.table?.limits ? { limits: view.table.limits } : {}),
     ...(view.after ? { after: view.after } : {}),
     startedAt: view.startedAt ?? now,
     updatedAt: now,
@@ -200,6 +204,9 @@ export function revived(
     isOff: true,
     tries: meta.tries ?? 0,
     reopened: meta.reopened ?? 0,
+    ...(meta.revisited ? { revisited: meta.revisited } : {}),
+    // The limits it was first seated with, over those the settings would seat it with now.
+    ...(meta.limits ? { limits: meta.limits } : {}),
     ...(meta.end ? { end: meta.end } : {}),
   }
   return {

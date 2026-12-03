@@ -1,9 +1,7 @@
 import type { Entry, Table, Tabs, View } from '../types'
 import { FENCED, isWord, labelOf, note, quoted } from './view'
 import type { Outcome } from './view'
-import { isPass, moved, newsOf, shown, taggedIn } from './table'
-
-const CONCLUSIONS = 2
+import { isPass, limitsOf, moved, newsOf, revising, shown, taggedIn } from './table'
 
 /** The table after a seat's turn ended: what it said under its name, unless it passed, and whoever
  * that leaves with something new dealt a turn. A seat that failed or closed leaves. */
@@ -65,8 +63,13 @@ export function proposed(
   if (!view.entries.some(isWord)) return refused(`${name} has been asked nothing yet.`)
   if (view.table.end?.how === 'settled')
     return refused(`${name} is settled: a word to it opens it again.`)
-  if (view.table.tries >= CONCLUSIONS)
-    return refused(`${name} has voted down two conclusions: it is split, and the person decides.`)
+  const { conclusions } = limitsOf(view.table)
+  if (view.table.tries >= conclusions) {
+    const count = ['no', 'one', 'two', 'three'][conclusions] ?? String(conclusions)
+    return refused(
+      `${name} has voted down ${count} conclusion${conclusions === 1 ? '' : 's'}: it is split, and the person decides.`,
+    )
+  }
   if (view.table.seats.length === 0) return refused(`${name} has no seat left to vote.`)
   const entries: Entry[] = [
     ...view.entries,
@@ -105,7 +108,7 @@ const CHECK =
   'Check each objection against the code or the source yourself, report what you found to the table with send, and then'
 const ENDINGS = {
   settled: `It is settled, with dissent. ${CHECK} say the result to the person.`,
-  'voted down': `It was voted down. ${CHECK} revise the conclusion once with verdict, or bring the split to the person.`,
+  'voted down': `It was voted down. ${CHECK}`,
   split: `It is split. ${CHECK} put your conclusion, the tally and each objection to the person, who decides.`,
 }
 
@@ -148,7 +151,7 @@ function tallied(
   const [yes, no, none] = [true, false, null].map(
     kind => cast.filter(one => one === kind).length,
   ) as [number, number, number]
-  const isSplit = table.tries >= CONCLUSIONS
+  const isSplit = table.tries >= limitsOf(table).conclusions
   const how: NonNullable<Table['end']>['how'] =
     yes > table.seats.length / 2 ? 'settled' : isSplit ? 'split' : 'voted down'
   const tally = `${yes} agree, ${no} disagree`
@@ -162,7 +165,11 @@ function tallied(
     table: { ...table, end: { how, yes, no } },
   }
   const ending =
-    how === 'settled' && no + none === 0 ? 'It is settled: say so to the person.' : ENDINGS[how]
+    how === 'settled' && no + none === 0
+      ? 'It is settled: say so to the person.'
+      : how === 'voted down'
+        ? `${ENDINGS[how]} ${revising(table)} or bring the split to the person.`
+        : ENDINGS[how]
   return [
     now,
     `The roundtable ${name} voted on your conclusion: ${tally}. ${ending}\n\n${ballots.join('\n\n')}\n\n${FENCED}`,
