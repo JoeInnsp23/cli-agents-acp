@@ -220,6 +220,20 @@ test('a tab drawn again from its journal has what was said, a journal of its own
   })
   // It comes back called off, as a reload leaves one: nothing is dealt until a word starts it.
   expect(round.table?.isOff).toBe(true)
+  // It keeps the limits it was first seated with, whatever the settings are when it is reopened.
+  const OWN = { cap: 1, reopenings: 0, conclusions: 1, revisits: 0 }
+  const kept = metaOf(
+    'table',
+    { ...seats.views.table!, table: { ...seats.views.table!.table!, limits: OWN } },
+    '/repo',
+    9500,
+  )
+  const NOW = { cap: 4, reopenings: 2, conclusions: 2, revisits: 1 }
+  const reseated = seated(NONE, ['agy', 'codex'], true, undefined, NOW).views.table!
+  expect([
+    kept.limits,
+    revived(reseated, { ...ROUND, limits: OWN }, said(3), 0, AS).table?.limits,
+  ]).toEqual([OWN, OWN])
   // What the journal says a seat had seen is counted from its start, and the view may begin later.
   const late = revived(
     seats.views.table!,
