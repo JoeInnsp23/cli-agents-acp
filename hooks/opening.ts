@@ -1,7 +1,8 @@
-import type { EngineInterface } from 'claude-code'
+import type { Limits } from '../types'
+import type { EngineInterface, PluginOptions } from 'claude-code'
 import { archived, begun, continued, loaded } from './journal'
 import { EMPTY, added, shownOf } from './view'
-import { seated } from './table'
+import { LIMITS, seated } from './table'
 import type { Meta } from './archive'
 import { listingOf, revived } from './archive'
 import { KEPT, allOf, alter, cwd } from './state'
@@ -28,6 +29,22 @@ export async function open(
   return name
 }
 
+// The limits a table is seated with, as the plugin's settings have them when it is seated: a
+// table keeps them, so a setting changed mid-discussion moves no rule under it.
+let limits: Limits | undefined
+
+/** Takes the roundtable's limits from the plugin's settings; what is no count keeps its usual. */
+export function limited(options: PluginOptions) {
+  const count = (value: unknown, usual: number, least: number) =>
+    typeof value === 'number' && Number.isFinite(value) ? Math.max(least, Math.floor(value)) : usual
+  limits = {
+    cap: count(options.messages_per_seat, LIMITS.cap, 1),
+    reopenings: count(options.reopenings, LIMITS.reopenings, 0),
+    conclusions: count(options.conclusions, LIMITS.conclusions, 1),
+    revisits: count(options.settled_reopenings, LIMITS.revisits, 0),
+  }
+}
+
 /** Opens a roundtable's tab with a seat for each agent, and answers its name. */
 export async function seat(
   $: EngineInterface,
@@ -37,7 +54,7 @@ export async function seat(
   let name = ''
   const journalled = await begun($, 'table', cwd)
   await alter($, all => {
-    const next = seated(all, agents, isShown, isLeaving)
+    const next = seated(all, agents, isShown, isLeaving, limits)
     name = shownOf(next).at(-1) ?? ''
     return {
       ...next,
@@ -64,7 +81,7 @@ export async function revive($: EngineInterface, meta: Meta): Promise<string> {
   let name = ''
   await alter($, all => {
     const next = meta.seats
-      ? seated(all, Object.values(meta.seats), true, isLeaving)
+      ? seated(all, Object.values(meta.seats), true, isLeaving, limits)
       : added(all, meta.agent, true, meta.cwd, isLeaving)
     name = shownOf(next).at(-1) ?? ''
     const mine = next.views[name] ?? EMPTY

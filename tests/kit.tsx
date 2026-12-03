@@ -1,4 +1,4 @@
-import type { TestBody } from 'claude-code/testing'
+import type { TestBody, TestOptions } from 'claude-code/testing'
 import { expect, test as run } from 'claude-code/testing'
 
 // The kit's types name no timer, which its runtime has.
@@ -7,15 +7,18 @@ declare const setTimeout: (fn: () => void, ms: number) => unknown
 // test left waiting some seconds later, as a failure of the file. So a test's bridge dies with it,
 // while its readers can still be heard.
 export const bridges: (() => void)[] = []
-export const test = (name: string, body: TestBody) =>
-  run(name, async ($, on) => {
+export function test(name: string, ...rest: [TestBody] | [TestOptions, TestBody]) {
+  const body = rest.at(-1) as TestBody
+  const ended: TestBody = async ($, on) => {
     try {
       await body($, on)
     } finally {
       for (const die of bridges.splice(0)) die()
       await new Promise<void>(resolve => setTimeout(resolve, 10))
     }
-  })
+  }
+  return rest.length === 2 ? run(name, rest[0], ended) : run(name, ended)
+}
 
 export type On = Parameters<TestBody>[1]
 type Engine = Parameters<TestBody>[0]

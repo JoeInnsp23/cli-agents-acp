@@ -2,8 +2,9 @@ import { heard, proposed } from '../hooks/vote'
 import { expect, test } from 'claude-code/testing'
 import { forgotten, put, seated, stopped } from '../hooks/table'
 import { NONE, quoted, reloaded, statusOf } from '../hooks/view'
-import { FENCED, OPENED, QUIET, SEATS, hears, tableOf } from './fixtures'
+import { FENCED, OPENED, QUIET, SEATS, hears, said, tableOf } from './fixtures'
 import type { Heard } from './fixtures'
+import type { Tabs } from '../types'
 
 const VOTE = proposed(QUIET.tabs, 'table', 'Split it after the release.')
 
@@ -274,4 +275,60 @@ test('a vote with any dissent tells Claude to check the objection itself and rep
     tableOf(reopened.tabs)?.tries,
     proposed(reopened.tabs, 'table', 'Split it now, with the note.').error,
   ]).toEqual([2, 0, undefined])
+})
+
+test('a settled table is opened again by an answer to its report only as often as it may be, then the dissent is the person’s', () => {
+  const dissent = (tabs: Tabs) =>
+    hears(tabs, ['agy', 'AGREE'], ['codex', 'DISAGREE: not yet.'], ['agy-2', 'AGREE'])
+  // Claude reports on the dissent and a seat answers with something new.
+  const answered = (tabs: Tabs) =>
+    hears(
+      put(tabs, 'table', 'Checked: it holds.', 'claude').tabs,
+      ['agy', 'PASS'],
+      ['codex', 'Then the note is wrong too.'],
+      ['agy-2', 'PASS'],
+      ['agy', 'PASS'],
+      ['agy-2', 'PASS'],
+    )
+  const once = answered(dissent(VOTE.tabs).tabs)
+  expect([tableOf(once.tabs)?.end, tableOf(once.tabs)?.revisited]).toEqual([undefined, 1])
+  // Settled again with a dissent, and answered again: it has been opened as often as it may be.
+  const again = answered(
+    dissent(proposed(once.tabs, 'table', 'Split it, and fix the note.').tabs).tabs,
+  )
+  expect(tableOf(again.tabs)?.end).toEqual({ how: 'settled', yes: 2, no: 1 })
+  expect(again.relay).toContain(
+    'The vote stands as it was, settled 2 to 1: it has been opened again as often as it may be, so put what was said, with each objection, to the person, who decides.',
+  )
+  // The person's word starts it afresh.
+  expect(tableOf(put(again.tabs, 'table', 'Go on.', 'you').tabs)?.revisited).toBeUndefined()
+})
+
+test('a table keeps the limits it was seated with: its talk, its reopenings, its conclusions and its second looks', () => {
+  const limits = { cap: 1, reopenings: 0, conclusions: 1, revisits: 0 }
+  const asked = put(
+    seated(NONE, ['agy', 'codex'], true, undefined, limits),
+    'table',
+    'Tabs?',
+    'you',
+  )
+  let last: Heard = hears(asked.tabs, ['agy', 'Tabs.'], ['codex', 'Spaces.'])
+  for (let turns = 0; Object.keys(last.prompts ?? {}).length && turns < 10; turns++)
+    for (const seat of Object.keys(last.prompts ?? {})) last = heard(last.tabs, seat, said('No.'))
+  // One message a seat, and what its chair is told names no reopening it does not have.
+  expect(last.tabs.views.table?.entries.at(-1)?.text).toContain('its limit of 2 messages')
+  expect(last.relay).not.toContain('send it to the table')
+  expect(put(last.tabs, 'table', 'One point.', 'claude').error).toBe(
+    'table is not reopened by its chair: close it with verdict.',
+  )
+  // One conclusion: voted down, it is a split at once.
+  const down = hears(
+    proposed(last.tabs, 'table', 'Tabs.').tabs,
+    ['agy', 'DISAGREE'],
+    ['codex', 'DISAGREE'],
+  )
+  expect(tableOf(down.tabs)?.end?.how).toBe('split')
+  expect(proposed(down.tabs, 'table', 'Spaces.').error).toBe(
+    'table has voted down one conclusion: it is split, and the person decides.',
+  )
 })

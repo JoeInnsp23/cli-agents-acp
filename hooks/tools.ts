@@ -98,7 +98,7 @@ export async function offer($: EngineInterface) {
   await $.tool.register({
     name: 'verdict',
     description:
-      'Closes a roundtable that has gone quiet, as its chair: puts your conclusion to the seats, who each vote agree or disagree with a reason. A majority settles it; voted down, you may revise it once, and a second failure is a split the person decides. The tally arrives later as a message from the acp plugin. Write the conclusion to stand on its own, with the dissent it overrules.',
+      'Closes a roundtable that has gone quiet, as its chair: puts your conclusion to the seats, who each vote agree or disagree with a reason. A majority settles it; voted down, you may revise it as often as the table’s limit allows, once unless its owner set another, and past that it is a split the person decides. The tally arrives later as a message from the acp plugin. Write the conclusion to stand on its own, with the dissent it overrules.',
     inputSchema: {
       type: 'object',
       properties: {

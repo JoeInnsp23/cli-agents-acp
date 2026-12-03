@@ -1,7 +1,7 @@
 import { expect, tier } from 'claude-code/testing'
 import {
-  ASKED,
   answer,
+  ASKED,
   entriesOf,
   mount,
   posted,
@@ -266,4 +266,27 @@ test('a table’s closing ends every session held under its name, a seat that ha
   await ui.input({ key: 'prompt', text: '/close' })
   const ended = w.sent.filter(one => one.method === 'DELETE').map(one => one.path)
   expect(ended.toSorted()).toEqual([`/sessions/${stub}`, `/sessions/${other}`].toSorted())
+})
+
+const STRICT = {
+  options: { messages_per_seat: 1, reopenings: 0, conclusions: 1, settled_reopenings: 0 },
+}
+test('a roundtable is seated with the limits set for the plugin', STRICT, async ($, on) => {
+  const w = world(on)
+  await start($)
+  await type($, 'table stub other Split the module?')
+  await mount($)
+  w.push(answer('Yes.'), w.ids.stub)
+  w.push(answer('No.'), w.ids.other)
+  await until(() => posted(w.sent, '/prompt').length === 4)
+  w.push(answer('PASS'), w.ids.stub)
+  w.push(answer('PASS'), w.ids.other)
+  await until(() => w.submitted.length === 1)
+  // No reopening is left to its chair, and one conclusion voted down is a split at once.
+  expect((w.submitted[0] as { text: string }).text).not.toContain('send it to the table')
+  await use($, 'verdict', { tab: 'table', conclusion: 'Split it.' })
+  w.push(answer('DISAGREE'), w.ids.stub)
+  w.push(answer('DISAGREE'), w.ids.other)
+  await until(() => w.submitted.length === 2)
+  expect((w.submitted[1] as { text: string }).text).toContain('It is split.')
 })

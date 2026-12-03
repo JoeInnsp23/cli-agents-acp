@@ -1,11 +1,13 @@
-import type { Entry, Table, Tabs, View } from '../types'
+import type { Entry, Limits, Table, Tabs, View } from '../types'
 import { EMPTY, FENCED, READ, freeOf, isWord, labelOf, listed, note, quoted, showing } from './view'
 
-// A roundtable's discussion stops at this many messages a seat, however lively.
-const CAP = 4
-// How often Claude may reopen a quiet table, and how many conclusions it may put to a vote, before
-// the person decides.
-const REOPENINGS = 2
+// A table's limits where it was seated with none. A discussion stops at four messages a seat,
+// since two seats can answer each other without end; its chair reopens it twice, puts two
+// conclusions to a vote, and a settled vote is opened again by an answer to its report once.
+export const LIMITS: Limits = { cap: 4, reopenings: 2, conclusions: 2, revisits: 1 }
+export const limitsOf = (table: Pick<Table, 'limits'>): Limits => ({ ...LIMITS, ...table.limits })
+/** A count as it is said of something done: once, twice, three times. */
+export const timesOf = (count: number) => ['never', 'once', 'twice'][count] ?? `${count} times`
 export const isPass = (text: string) => /^\W*pass\W*$/i.test(text)
 /** The seats a message tags: each whose name follows an @ that begins a word, so an address or
  * another name tags nobody, and all of them for @all. */
@@ -72,12 +74,26 @@ function saidOf(name: string, view: View): string {
   return `${view.entries[at]?.text ?? ''}\n\n${left}${all.slice(from).join('\n\n') || '(nobody answered)'}\n\n${FENCED}`
 }
 
-const RULE =
-  'You chair this table. Close it with the verdict tool: propose the conclusion for the seats to vote on. To have one open point settled first, send it to the table, twice at most.'
+/** What its chair may still do with a table voted down: revise, once where one conclusion is left. */
+export function revising(table: Table): string {
+  const left = limitsOf(table).conclusions - table.tries
+  return `revise the conclusion ${left === 1 ? 'once ' : ''}with verdict,`
+}
+
+/** What a table gone quiet asks of its chair, with the reopenings it still has. */
+function ruleOf(table: Table): string {
+  const left = limitsOf(table).reopenings - table.reopened
+  const more =
+    left > 0
+      ? ` To have one open point settled first, send it to the table, ${timesOf(left)} at most.`
+      : ''
+  return `You chair this table. Close it with the verdict tool: propose the conclusion for the seats to vote on.${more}`
+}
 // What is left to Claude after a vote that did not settle, whatever was said of its report on it.
 const NEXT = {
-  settled: '',
-  'voted down': 'revise the conclusion once with verdict, or bring the split to the person.',
+  settled:
+    'it has been opened again as often as it may be, so put what was said, with each objection, to the person, who decides.',
+  'voted down': 'or bring the split to the person.',
   split: 'put your conclusion, the tally and each objection to the person, who decides.',
 }
 
@@ -101,15 +117,19 @@ export function forgotten(view: View, seat: string): View {
 export function ruled(
   table: Table,
   entries: Entry[],
-): { end?: Table['end']; tries: number; isAnswered: boolean } {
+): { end?: Table['end']; tries: number; revisited: number; isAnswered: boolean } {
   const isAnswered = entries
     .slice(entries.findLastIndex(isWord) + 1)
     .some(entry => entry.kind === 'agent')
-  const isOpened = table.was?.how === 'settled' && isAnswered
+  const revisited = table.revisited ?? 0
+  // Opened again only as often as the table may be: past that the dissent is the person's.
+  const isOpened =
+    table.was?.how === 'settled' && isAnswered && revisited < limitsOf(table).revisits
   const end = table.end ?? (isOpened ? undefined : table.was)
   return {
     ...(end ? { end } : {}),
     tries: isOpened ? 0 : table.votes ? Math.max(0, table.tries - 1) : table.tries,
+    revisited: revisited + Number(isOpened),
     isAnswered,
   }
 }
@@ -120,7 +140,7 @@ function dealing(view: View, table: Table) {
   const labels = table.seats.map(labelOf)
   // The opening answers are kept apart: nobody is shown one until all are in.
   const isOpening = table.isOpening && table.busy.length > 0
-  const limit = CAP * table.seats.length
+  const limit = limitsOf(table).cap * table.seats.length
   const news = (seat: string) => newsOf(view, table, seat)
   const isFree = (seat: string) => !table.busy.includes(seat) && news(seat).length > 0
   const due = isOpening ? [] : table.seats.filter(isFree)
@@ -141,11 +161,12 @@ function dealing(view: View, table: Table) {
 /** What the main session is told of a table gone quiet: what was said for it to rule on, or how
  * a report on a vote that stands was taken. */
 function toldOf(name: string, now: View, stays: Table['end'], isAnswered: boolean): string {
-  if (!stays) return `The roundtable ${name} went quiet on:\n\n${saidOf(name, now)}\n\n${RULE}`
+  if (!stays || !now.table)
+    return `The roundtable ${name} went quiet on:\n\n${saidOf(name, now)}\n\n${now.table ? ruleOf(now.table) : ''}`
   const stood = `${stays.how} ${stays.yes} to ${stays.no}`
   if (!isAnswered)
     return `The roundtable ${name} heard your report and no seat answered it: it stays ${stays.how}, ${stays.yes} to ${stays.no}.`
-  return `The roundtable ${name} answered your report:\n\n${saidOf(name, now)}\n\nThe vote stands as it was, ${stood}: ${NEXT[stays.how]}`
+  return `The roundtable ${name} answered your report:\n\n${saidOf(name, now)}\n\nThe vote stands as it was, ${stood}: ${stays.how === 'voted down' ? `${revising(now.table)} ` : ''}${NEXT[stays.how]}`
 }
 
 /** The table moved on: every free seat with something it has not been shown is dealt a turn, and
@@ -166,7 +187,8 @@ export function moved(
   const { was, ...open } = next
   const vote = ruled(next, entries)
   const stays = isQuiet && was ? vote.end : undefined
-  const quiet = { ...open, tries: vote.tries, ...(stays ? { end: stays } : {}) }
+  const again = vote.revisited ? { revisited: vote.revisited } : {}
+  const quiet = { ...open, tries: vote.tries, ...again, ...(stays ? { end: stays } : {}) }
   const now = { ...view, entries, isRunning: !isQuiet, table: isQuiet ? quiet : next }
   return {
     tabs: { ...tabs, views: { ...tabs.views, [name]: now } },
@@ -182,6 +204,7 @@ export function seated(
   agents: string[],
   isShown = true,
   isKept: (name: string) => boolean = () => false,
+  limits?: Limits,
 ): Tabs {
   const name = freeOf('table', taken => taken in tabs.views || isKept(taken))
   const seats: Record<string, View> = {}
@@ -201,6 +224,7 @@ export function seated(
     isOff: false,
     reopened: 0,
     tries: 0,
+    ...(limits ? { limits } : {}),
   }
   return {
     ...(isShown || !tabs.shown ? showing(tabs, name) : tabs),
@@ -233,6 +257,7 @@ function asked(tabs: Tabs, name: string, view: View, entries: Entry[], text: str
     isOff: false,
     reopened: 0,
     tries: 0,
+    ...(view.table?.limits ? { limits: view.table.limits } : {}),
   }
   return {
     tabs: {
@@ -248,15 +273,24 @@ function asked(tabs: Tabs, name: string, view: View, entries: Entry[], text: str
  * a table already ruled on is no reopening: the ruling is kept, to stand if no seat answers. */
 function joined(tabs: Tabs, name: string, view: View, held: Table, entries: Entry[]): Put {
   const kind = entries.at(-1)?.kind
-  const { end, was, ...table } = held
+  const { end, was, revisited, ...table } = held
+  const { reopenings } = limitsOf(held)
   const isReopening = kind === 'claude' && !view.isRunning && !end
-  if (isReopening && held.reopened >= REOPENINGS)
-    return { tabs, prompts: {}, error: `${name} has been reopened twice: close it with verdict.` }
+  if (isReopening && held.reopened >= reopenings) {
+    const why = reopenings
+      ? `has been reopened ${timesOf(reopenings)}`
+      : 'is not reopened by its chair'
+    return { tabs, prompts: {}, error: `${name} ${why}: close it with verdict.` }
+  }
   const kept = end ? { was: end } : was ? { was } : {}
   const count =
     kind === 'you'
       ? { reopened: 0, tries: 0 }
-      : { reopened: held.reopened + Number(isReopening), ...kept }
+      : {
+          reopened: held.reopened + Number(isReopening),
+          ...(revisited ? { revisited } : {}),
+          ...kept,
+        }
   const next = { ...table, ...count, turns: 0, isOff: false }
   return moved(tabs, name, { ...view, entries, isRunning: true }, next)
 }

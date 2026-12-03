@@ -9,5 +9,39 @@
   "license": "MIT",
   "homepage": "https://github.com/JoeInnsp23/cli-agents-acp",
   "repository": "https://github.com/JoeInnsp23/cli-agents-acp",
-  "keywords": ["acp", "agents", "codex", "opencode", "kimi", "antigravity", "roundtable"]
+  "keywords": ["acp", "agents", "codex", "opencode", "kimi", "antigravity", "roundtable"],
+  "userConfig": {
+    "messages_per_seat": {
+      "type": "number",
+      "title": "Roundtable: messages per seat",
+      "description": "How many messages each seat may add to one discussion before the table stops and waits for a word.",
+      "default": 4,
+      "min": 1,
+      "max": 20
+    },
+    "reopenings": {
+      "type": "number",
+      "title": "Roundtable: reopenings by Claude",
+      "description": "How often Claude may reopen a quiet table on a point before it must put a conclusion to the vote.",
+      "default": 2,
+      "min": 0,
+      "max": 10
+    },
+    "conclusions": {
+      "type": "number",
+      "title": "Roundtable: votes on a conclusion",
+      "description": "How many conclusions Claude may put to a vote before a table that keeps voting them down is a split for you to decide.",
+      "default": 2,
+      "min": 1,
+      "max": 10
+    },
+    "settled_reopenings": {
+      "type": "number",
+      "title": "Roundtable: reopenings after a settled vote",
+      "description": "How often an answer to Claude’s report on a dissent may reopen a settled table before the dissent comes to you.",
+      "default": 1,
+      "min": 0,
+      "max": 10
+    }
+  }
 }
